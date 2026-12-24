@@ -47,8 +47,8 @@ def build_tokenizer() -> Tokenizer:
     tok.pre_tokenizer = pre_tokenizers.ByteLevel(add_prefix_space=False)
     tok.decoder = decoders.ByteLevel()
     tok.post_processor = processors.TemplateProcessing(
-        single="<bos> $A <eos>",
-        pair="<bos> $A <eos> <bos> $B <eos>",
+        single="<bos> $A",
+        pair="<bos> $A <eos> <bos> $B",
         special_tokens=[("<bos>", 2), ("<eos>", 3)],
     )
     return tok
@@ -68,7 +68,14 @@ def train(files, vocab_size, out_path, min_frequency=2):
     tok.train(files, trainer)
     tok.save(out_path)
     print(f"Tokenizer kaydedildi: {out_path}")
-    print(f"Gerçek vocab boyutu: {tok.get_vocab_size()}")
+    actual_vocab_size = tok.get_vocab_size()
+    print(f"Gerçek vocab boyutu: {actual_vocab_size}")
+    if actual_vocab_size < vocab_size:
+        print(
+            f"UYARI: Gerçek vocab boyutu ({actual_vocab_size}), hedeflenen "
+            f"({vocab_size}) değerinden küçük! Eğitim korpusunu büyütün veya "
+            f"--min_frequency değerini düşürün (şu an: {min_frequency})."
+        )
     return tok
 
 
@@ -90,10 +97,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--files", nargs="+", required=True, help="TR ve EN düz metin dosyaları (.txt)")
     parser.add_argument("--vocab_size", type=int, default=32000)
+    parser.add_argument("--min_frequency", type=int, default=2, help="BPE birleştirme için minimum frekans")
     parser.add_argument("--out", type=str, default="tr_en_tokenizer.json")
     parser.add_argument("--test", action="store_true", help="Eğitimden sonra örnek cümlelerle test et")
     args = parser.parse_args()
 
-    train(args.files, args.vocab_size, args.out)
+    train(args.files, args.vocab_size, args.out, min_frequency=args.min_frequency)
     if args.test:
         quick_test(args.out)

@@ -50,8 +50,15 @@ def main():
     tokenizer = AutoTokenizer.from_pretrained(args.tokenizer_dir)
 
     # --- Model: sıfırdan (config'ten) başlat ---
+    actual_vocab_size = len(tokenizer)
+    print(f"Tokenizer vocab boyutu: {actual_vocab_size}")
+    if actual_vocab_size < 1000:
+        print(
+            f"UYARI: Tokenizer vocab boyutu çok küçük ({actual_vocab_size}). "
+            "Eğitim korpusu küçük olabilir veya min_frequency çok yüksek kalmış olabilir."
+        )
     config = TrEnConfig(
-        vocab_size=len(tokenizer),
+        vocab_size=actual_vocab_size,
         block_size=args.block_size,
         pad_token_id=tokenizer.pad_token_id,
         bos_token_id=tokenizer.bos_token_id,
@@ -64,7 +71,12 @@ def main():
     raw = load_dataset("text", data_files={"train": args.train_file})
 
     def tokenize_fn(examples):
-        return tokenizer(examples["text"])
+        out = tokenizer(examples["text"])
+        if tokenizer.eos_token_id is not None:
+            for ids in out["input_ids"]:
+                if not ids or ids[-1] != tokenizer.eos_token_id:
+                    ids.append(tokenizer.eos_token_id)
+        return out
 
     tokenized = raw.map(tokenize_fn, batched=True, remove_columns=["text"])
 
